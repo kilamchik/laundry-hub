@@ -1,53 +1,50 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:laundry_hub/counter_logic.dart';
-import 'package:laundry_hub/main.dart';
+import 'package:laundry_hub/app.dart';
 import 'package:material_ui/material_ui.dart';
 
+Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 void main() {
-  group('parseInput', () {
-    test('positive and negative integers become AddCommand', () {
-      expect(
-        parseInput('5'),
-        isA<AddCommand>().having((c) => c.value, 'value', 5),
-      );
-      expect(
-        parseInput(' -3 '),
-        isA<AddCommand>().having((c) => c.value, 'value', -3),
-      );
-    });
+  testWidgets('login -> home -> profile -> logout', (tester) async {
+    await tester.pumpWidget(const LaundryHubApp());
+    expect(find.text('Вхід у LaundryHub'), findsOneWidget);
 
-    test('exact phrase becomes ResetCommand', () {
-      expect(parseInput('Avada Kedavra'), isA<ResetCommand>());
-    });
+    await tapAndSettle(tester, find.text('Увійти'));
+    expect(find.text('Пральні машини'), findsOneWidget);
 
-    test('anything else is InvalidCommand', () {
-      for (final input in ['', 'abc', '2.5', '0x10', '1 2', 'avada kedavra']) {
-        expect(parseInput(input), isA<InvalidCommand>(), reason: input);
-      }
-    });
+    await tapAndSettle(tester, find.byTooltip('Профіль'));
+    expect(find.text('Вийти'), findsOneWidget);
+
+    await tapAndSettle(tester, find.text('Вийти'));
+    expect(find.text('Вхід у LaundryHub'), findsOneWidget);
   });
 
-  testWidgets('counter adds, ignores invalid input and resets', (tester) async {
-    await tester.pumpWidget(const MyApp());
-    final field = find.byKey(const Key('inputField'));
-    final button = find.byKey(const Key('applyButton'));
+  testWidgets('login -> registration -> back', (tester) async {
+    await tester.pumpWidget(const LaundryHubApp());
 
-    expect(find.text('0'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Немає акаунта? Зареєструватися'));
+    expect(find.text('Створити акаунт'), findsOneWidget);
 
-    await tester.enterText(field, '7');
-    await tester.tap(button);
-    await tester.pump();
-    expect(find.text('7'), findsOneWidget);
-
-    await tester.enterText(field, 'abc');
-    await tester.tap(button);
-    await tester.pump();
-    expect(find.text('7'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
-
-    await tester.enterText(field, 'Avada Kedavra');
-    await tester.tap(button);
-    await tester.pump();
-    expect(find.text('0'), findsOneWidget);
+    await tapAndSettle(tester, find.text('Вже є акаунт? Увійти'));
+    expect(find.text('Вхід у LaundryHub'), findsOneWidget);
   });
+
+  const sizes = {'phone': Size(375, 667), 'tablet': Size(1024, 1366)};
+  for (final MapEntry(key: name, value: size) in sizes.entries) {
+    testWidgets('no overflow on $name', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const LaundryHubApp());
+      await tapAndSettle(tester, find.text('Увійти'));
+      await tapAndSettle(tester, find.byTooltip('Профіль'));
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
