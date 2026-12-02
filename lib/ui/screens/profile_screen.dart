@@ -1,0 +1,102 @@
+import 'package:laundry_hub/domain/models/user.dart';
+import 'package:laundry_hub/domain/repositories/auth_repository.dart';
+import 'package:laundry_hub/ui/routes/app_routes.dart';
+import 'package:laundry_hub/ui/widgets/centered_body.dart';
+import 'package:laundry_hub/ui/widgets/feedback.dart';
+import 'package:laundry_hub/ui/widgets/info_tile.dart';
+import 'package:laundry_hub/ui/widgets/profile_header.dart';
+import 'package:material_ui/material_ui.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({required this.authRepository, super.key});
+
+  final IAuthRepository authRepository;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  User? _user;
+  bool _isLoggingOut = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final user = await widget.authRepository.currentUser();
+    if (!mounted) return;
+    setState(() {
+      _user = user;
+    });
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Вийти з акаунта?',
+      message: 'Ви зможете увійти знову зі своїм email і паролем.',
+      confirmLabel: 'Вийти',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() {
+      _isLoggingOut = true;
+    });
+    await widget.authRepository.logout();
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil<void>(
+      context,
+      AppRoutes.login,
+      (_) => false,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _user;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Профіль')),
+      body: user == null
+          ? const Center(child: CircularProgressIndicator())
+          : CenteredBody(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ProfileHeader(name: user.name, email: user.email),
+                  const SizedBox(height: 24),
+                  Card(
+                    child: Column(
+                      children: [
+                        InfoTile(
+                          icon: Icons.email_outlined,
+                          label: 'Email',
+                          value: user.email,
+                        ),
+                        InfoTile(
+                          icon: Icons.apartment_outlined,
+                          label: 'Гуртожиток і кімната',
+                          value: user.room,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    onPressed: _isLoggingOut ? null : _logout,
+                    icon: const Icon(Icons.logout),
+                    label: const Text('Вийти'),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}

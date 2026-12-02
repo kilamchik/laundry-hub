@@ -1,5 +1,5 @@
-import 'package:laundry_hub/models/machine.dart';
-import 'package:laundry_hub/theme/app_theme.dart';
+import 'package:laundry_hub/domain/models/machine.dart';
+import 'package:laundry_hub/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Кольорова мітка зі статусом машини.

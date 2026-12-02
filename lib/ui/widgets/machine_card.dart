@@ -1,5 +1,5 @@
-import 'package:laundry_hub/models/machine.dart';
-import 'package:laundry_hub/widgets/status_chip.dart';
+import 'package:laundry_hub/domain/models/machine.dart';
+import 'package:laundry_hub/ui/widgets/status_chip.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Картка пральної машини: назва, поверх, статус і залишок часу.
