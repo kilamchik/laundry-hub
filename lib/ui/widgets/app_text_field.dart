@@ -1,4 +1,4 @@
-import 'package:laundry_hub/theme/app_theme.dart';
+import 'package:laundry_hub/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Текстове поле в єдиному стилі застосунку.
@@ -27,13 +27,7 @@ class AppTextField extends StatelessWidget {
       validator: validator,
       keyboardType: keyboardType,
       obscureText: obscureText,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppTheme.radius),
-        ),
-      ),
+      decoration: AppTheme.input(label, icon),
     );
   }
 }
