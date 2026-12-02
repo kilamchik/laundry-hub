@@ -37,7 +37,8 @@ class PrefsBookingRepository implements IBookingRepository {
     final all = await _readAll();
     _ensureNoConflict(all, booking);
     await _writeAll([
-      for (final item in all) item.id == booking.id ? booking : item,
+      for (final item in all)
+        if (item.id == booking.id) booking else item,
     ]);
   }
 
