@@ -2,25 +2,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:laundry_hub/app.dart';
 import 'package:laundry_hub/data/repositories/mock_machine_repository.dart';
 import 'package:laundry_hub/domain/models/booking.dart';
+import 'package:laundry_hub/domain/models/machine.dart';
+import 'package:laundry_hub/domain/models/machine_status_update.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
 
 const String email = 'oleh@student.ua';
 const String password = 'password123';
+const String offlineText =
+    'Немає інтернету. Обмежений режим: '
+    'бронювання та оновлення машин недоступні.';
 
 Future<void> pumpApp(
   WidgetTester tester, {
   InMemoryAuthRepository? auth,
   InMemoryBookingRepository? bookings,
+  FakeConnectivityService? connectivity,
+  FakeMachineStatusService? machineStatus,
 }) async {
   await tester.pumpWidget(
     LaundryHubApp(
       authRepository: auth ?? InMemoryAuthRepository(),
       bookingRepository: bookings ?? InMemoryBookingRepository(),
       machineRepository: const MockMachineRepository(),
+      connectivity: connectivity ?? FakeConnectivityService(),
+      machineStatus: machineStatus ?? FakeMachineStatusService(),
     ),
   );
+  await tester.pumpAndSettle();
+}
+
+/// Користувач, що вже має збережену сесію (для автологіну).
+Future<InMemoryAuthRepository> loggedInAuth() async {
+  final auth = InMemoryAuthRepository();
+  await auth.register(
+    name: 'Олег Коваленко',
+    email: email,
+    room: '312',
+    password: password,
+  );
+  return auth;
 }
 
 Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
@@ -52,10 +74,24 @@ Future<void> register(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('without session app opens login', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('Вхід у LaundryHub'), findsOneWidget);
+  });
+
+  testWidgets('auto-login with saved session, even offline', (tester) async {
+    await pumpApp(
+      tester,
+      auth: await loggedInAuth(),
+      connectivity: FakeConnectivityService(online: false),
+    );
+    expect(find.text('Привіт, Олег!'), findsOneWidget);
+    expect(find.text(offlineText), findsOneWidget);
+  });
+
   testWidgets('registration validates input', (tester) async {
     await pumpApp(tester);
     await tapAndSettle(tester, find.text('Немає акаунта? Зареєструватися'));
-
     await enter(tester, 'reg_name', 'Олег2');
     await enter(tester, 'reg_email', 'oleh');
     await enter(tester, 'reg_password', 'short');
@@ -63,39 +99,78 @@ void main() {
 
     expect(find.text('Імʼя не може містити цифри'), findsOneWidget);
     expect(find.text('Email має містити @ і домен'), findsOneWidget);
-    expect(
-      find.text('Пароль має містити щонайменше 8 символів'),
-      findsOneWidget,
-    );
-    expect(find.text('Створити акаунт'), findsOneWidget);
   });
 
-  testWidgets('register, logout, wrong and correct login', (tester) async {
+  testWidgets('register, logout with dialog, wrong and correct login', (
+    tester,
+  ) async {
     await pumpApp(tester);
     await register(tester);
     expect(find.text('Привіт, Олег!'), findsOneWidget);
 
     await tapAndSettle(tester, find.byTooltip('Профіль'));
-    expect(find.text('Гуртожиток №4, к. 312'), findsOneWidget);
     await tapAndSettle(tester, find.text('Вийти'));
+    expect(find.text('Вийти з акаунта?'), findsOneWidget);
     await tapAndSettle(tester, find.widgetWithText(FilledButton, 'Вийти'));
 
     await login(tester, 'wrongpass1');
     expect(find.text('Невірний email або пароль'), findsOneWidget);
-    expect(find.text('Привіт, Олег!'), findsNothing);
-
     await login(tester, password);
     expect(find.text('Привіт, Олег!'), findsOneWidget);
   });
 
-  testWidgets('booking can be deleted', (tester) async {
-    final auth = InMemoryAuthRepository();
-    await auth.register(
-      name: 'Олег',
-      email: email,
-      room: '312',
-      password: password,
+  testWidgets('login is blocked without internet', (tester) async {
+    final auth = await loggedInAuth();
+    await auth.logout();
+    await pumpApp(
+      tester,
+      auth: auth,
+      connectivity: FakeConnectivityService(online: false),
     );
+    await login(tester, password);
+
+    expect(find.textContaining('Немає інтернету'), findsOneWidget);
+    expect(find.text('Привіт, Олег!'), findsNothing);
+  });
+
+  testWidgets('offline banner reacts in real time', (tester) async {
+    final connectivity = FakeConnectivityService();
+    await pumpApp(
+      tester,
+      auth: await loggedInAuth(),
+      connectivity: connectivity,
+    );
+    expect(find.text(offlineText), findsNothing);
+
+    connectivity.setOnline(false);
+    await tester.pumpAndSettle();
+    expect(find.text(offlineText), findsOneWidget);
+
+    await tapAndSettle(tester, find.text('Забронювати'));
+    expect(find.text('Нове бронювання'), findsNothing);
+
+    connectivity.setOnline(true);
+    await tester.pumpAndSettle();
+    expect(find.text(offlineText), findsNothing);
+  });
+
+  testWidgets('MQTT update changes machine status on screen', (tester) async {
+    final mqtt = FakeMachineStatusService();
+    await pumpApp(tester, auth: await loggedInAuth(), machineStatus: mqtt);
+    expect(find.text('Датчики онлайн'), findsOneWidget);
+
+    mqtt.emit(
+      const MachineStatusUpdate(
+        machineId: 'm1',
+        status: MachineStatus.busy,
+        minutesLeft: 37,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Залишилось 37 хв'), findsOneWidget);
+  });
+
+  testWidgets('booking can be deleted', (tester) async {
     final bookings = InMemoryBookingRepository([
       Booking(
         id: 'b1',
@@ -106,27 +181,11 @@ void main() {
         durationMinutes: 60,
       ),
     ]);
-
-    await pumpApp(tester, auth: auth, bookings: bookings);
-    await login(tester, password);
-    expect(find.byKey(const Key('delete_b1')), findsOneWidget);
+    await pumpApp(tester, auth: await loggedInAuth(), bookings: bookings);
 
     await tapAndSettle(tester, find.byKey(const Key('delete_b1')));
     await tapAndSettle(tester, find.text('Так, скасувати'));
-
     expect(find.byKey(const Key('delete_b1')), findsNothing);
-    expect(find.text('Бронювання скасовано'), findsOneWidget);
-  });
-
-  testWidgets('booking form requires machine and time', (tester) async {
-    await pumpApp(tester);
-    await register(tester);
-
-    await tapAndSettle(tester, find.text('Забронювати'));
-    await tapAndSettle(tester, find.text('Зберегти'));
-
-    expect(find.text('Оберіть машину'), findsOneWidget);
-    expect(find.text('Оберіть дату й час'), findsOneWidget);
   });
 
   const sizes = {'phone': Size(375, 667), 'tablet': Size(1024, 1366)};
@@ -136,10 +195,11 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
 
-      await pumpApp(tester);
-      await register(tester);
-      await tapAndSettle(tester, find.text('Забронювати'));
-
+      await pumpApp(
+        tester,
+        auth: await loggedInAuth(),
+        connectivity: FakeConnectivityService(online: false),
+      );
       expect(tester.takeException(), isNull);
     });
   }

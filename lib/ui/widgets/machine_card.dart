@@ -68,7 +68,7 @@ class _MachineDetails extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LinearProgressIndicator(
-            value: 1 - machine.minutesLeft / 60,
+            value: (1 - machine.minutesLeft / 60).clamp(0.0, 1.0),
             color: color,
             borderRadius: BorderRadius.circular(4),
           ),

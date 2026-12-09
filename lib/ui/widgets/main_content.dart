@@ -1,9 +1,11 @@
 import 'package:laundry_hub/domain/models/booking.dart';
 import 'package:laundry_hub/domain/models/machine.dart';
 import 'package:laundry_hub/domain/models/user.dart';
+import 'package:laundry_hub/domain/services/machine_status_service.dart';
 import 'package:laundry_hub/ui/theme/app_theme.dart';
 import 'package:laundry_hub/ui/widgets/bookings_section.dart';
 import 'package:laundry_hub/ui/widgets/machine_card.dart';
+import 'package:laundry_hub/ui/widgets/realtime_status_chip.dart';
 import 'package:laundry_hub/ui/widgets/responsive_grid.dart';
 import 'package:laundry_hub/ui/widgets/section_title.dart';
 import 'package:laundry_hub/ui/widgets/stat_card.dart';
@@ -15,6 +17,8 @@ class MainContent extends StatelessWidget {
     required this.user,
     required this.machines,
     required this.bookings,
+    required this.realtime,
+    required this.lastUpdate,
     required this.onMachineTap,
     required this.onEditBooking,
     required this.onDeleteBooking,
@@ -24,6 +28,8 @@ class MainContent extends StatelessWidget {
   final User user;
   final List<Machine> machines;
   final List<Booking> bookings;
+  final RealtimeStatus realtime;
+  final DateTime? lastUpdate;
   final ValueChanged<Machine> onMachineTap;
   final ValueChanged<Booking> onEditBooking;
   final ValueChanged<Booking> onDeleteBooking;
@@ -67,6 +73,8 @@ class MainContent extends StatelessWidget {
                   ],
                 ),
                 const SectionTitle('Пральні машини'),
+                RealtimeStatusChip(status: realtime, lastUpdate: lastUpdate),
+                const SizedBox(height: 12),
                 ResponsiveGrid(
                   children: [
                     for (final machine in machines)

@@ -3,22 +3,23 @@ import 'dart:convert';
 import 'package:laundry_hub/data/security/password_hasher.dart';
 import 'package:laundry_hub/domain/models/user.dart';
 import 'package:laundry_hub/domain/repositories/auth_repository.dart';
+import 'package:laundry_hub/domain/repositories/session_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Реалізація [IAuthRepository] на базі SharedPreferences.
 ///
 /// Користувачі зберігаються як JSON-обʼєкт `email -> user`,
-/// email поточної сесії — окремим ключем.
+/// сесія — у захищеному сховищі через [ISessionStorage].
 class PrefsAuthRepository implements IAuthRepository {
-  PrefsAuthRepository(this._prefs);
+  PrefsAuthRepository(this._prefs, this._session);
 
   static const String _usersKey = 'users';
-  static const String _sessionKey = 'session_email';
 
   /// Невелика затримка, щоб було видно індикатор завантаження.
   static const Duration _latency = Duration(milliseconds: 400);
 
   final SharedPreferencesAsync _prefs;
+  final ISessionStorage _session;
 
   @override
   Future<User> register({
@@ -41,7 +42,7 @@ class PrefsAuthRepository implements IAuthRepository {
       passwordHash: hashPassword(password),
     );
     await _writeUsers({...users, key: user});
-    await _prefs.setString(_sessionKey, key);
+    await _session.write(key);
     return user;
   }
 
@@ -53,20 +54,20 @@ class PrefsAuthRepository implements IAuthRepository {
     if (user == null || user.passwordHash != hashPassword(password)) {
       throw const AuthException('Невірний email або пароль');
     }
-    await _prefs.setString(_sessionKey, user.email);
+    await _session.write(user.email);
     return user;
   }
 
   @override
   Future<User?> currentUser() async {
-    final email = await _prefs.getString(_sessionKey);
+    final email = await _session.read();
     if (email == null) return null;
     final users = await _readUsers();
     return users[email];
   }
 
   @override
-  Future<void> logout() => _prefs.remove(_sessionKey);
+  Future<void> logout() => _session.clear();
 
   String _normalize(String email) => email.trim().toLowerCase();
 

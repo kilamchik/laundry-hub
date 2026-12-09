@@ -1,4 +1,5 @@
 import 'package:laundry_hub/domain/repositories/auth_repository.dart';
+import 'package:laundry_hub/domain/services/connectivity_service.dart';
 import 'package:laundry_hub/domain/validators.dart';
 import 'package:laundry_hub/ui/routes/app_routes.dart';
 import 'package:laundry_hub/ui/widgets/app_text_field.dart';
@@ -9,9 +10,14 @@ import 'package:laundry_hub/ui/widgets/primary_button.dart';
 import 'package:material_ui/material_ui.dart';
 
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({required this.authRepository, super.key});
+  const RegistrationScreen({
+    required this.authRepository,
+    required this.connectivity,
+    super.key,
+  });
 
   final IAuthRepository authRepository;
+  final IConnectivityService connectivity;
 
   @override
   State<RegistrationScreen> createState() => _RegistrationScreenState();
@@ -39,6 +45,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     setState(() {
       _isLoading = true;
     });
+    if (!await widget.connectivity.isOnline()) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      showAppSnackBar(
+        context,
+        'Немає інтернету. Перевірте зʼєднання і спробуйте ще раз',
+        isError: true,
+      );
+      return;
+    }
     try {
       await widget.authRepository.register(
         name: _name.text,

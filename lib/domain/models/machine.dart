@@ -18,4 +18,15 @@ class Machine {
 
   /// Скільки хвилин лишилось до кінця прання (для зайнятої машини).
   final int minutesLeft;
+
+  /// Нова машина з оновленим станом (обʼєкт незмінний).
+  Machine copyWith({MachineStatus? status, int? minutesLeft}) {
+    return Machine(
+      id: id,
+      name: name,
+      floor: floor,
+      status: status ?? this.status,
+      minutesLeft: minutesLeft ?? this.minutesLeft,
+    );
+  }
 }

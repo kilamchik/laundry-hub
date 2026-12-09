@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:laundry_hub/domain/models/booking.dart';
+import 'package:laundry_hub/domain/models/machine_status_update.dart';
 import 'package:laundry_hub/domain/models/user.dart';
 import 'package:laundry_hub/domain/repositories/auth_repository.dart';
 import 'package:laundry_hub/domain/repositories/booking_repository.dart';
+import 'package:laundry_hub/domain/services/connectivity_service.dart';
+import 'package:laundry_hub/domain/services/machine_status_service.dart';
 
 /// In-memory реалізації репозиторіїв для тестів.
 ///
@@ -85,4 +90,45 @@ class InMemoryBookingRepository implements IBookingRepository {
       throw const BookingConflictException('Час зайнятий');
     }
   }
+}
+
+class FakeConnectivityService implements IConnectivityService {
+  FakeConnectivityService({this.online = true});
+
+  bool online;
+  final StreamController<bool> _changes = StreamController<bool>.broadcast();
+
+  /// Імітує вмикання / вимикання мережі.
+  void setOnline(bool value) {
+    online = value;
+    _changes.add(value);
+  }
+
+  @override
+  Future<bool> isOnline() async => online;
+
+  @override
+  Stream<bool> get onStatusChange => _changes.stream;
+}
+
+class FakeMachineStatusService implements IMachineStatusService {
+  final StreamController<MachineStatusUpdate> _updates =
+      StreamController<MachineStatusUpdate>.broadcast();
+  final StreamController<RealtimeStatus> _status =
+      StreamController<RealtimeStatus>.broadcast();
+
+  /// Імітує повідомлення від MQTT-брокера.
+  void emit(MachineStatusUpdate update) => _updates.add(update);
+
+  @override
+  Stream<MachineStatusUpdate> get updates => _updates.stream;
+
+  @override
+  Stream<RealtimeStatus> get status => _status.stream;
+
+  @override
+  Future<void> connect() async => _status.add(RealtimeStatus.connected);
+
+  @override
+  void disconnect() => _status.add(RealtimeStatus.disconnected);
 }
