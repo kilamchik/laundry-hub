@@ -12,3 +12,19 @@ class MachineStatusUpdate {
   final MachineStatus status;
   final int minutesLeft;
 }
+
+/// Накладає «живі» оновлення від датчиків на список машин.
+extension MachineListUpdates on List<Machine> {
+  List<Machine> withUpdates(Map<String, MachineStatusUpdate> updates) {
+    return [
+      for (final machine in this)
+        if (updates[machine.id] case final update?)
+          machine.copyWith(
+            status: update.status,
+            minutesLeft: update.minutesLeft,
+          )
+        else
+          machine,
+    ];
+  }
+}

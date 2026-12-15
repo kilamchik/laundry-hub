@@ -1,8 +1,9 @@
 import 'package:laundry_hub/domain/models/machine.dart';
+import 'package:laundry_hub/domain/models/machines_result.dart';
 import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 
-/// Статичний список машин. У Лаб. №5 буде замінено на REST API
-/// без змін в UI — достатньо іншої реалізації [IMachineRepository].
+/// Статичний список машин (Лаб. №3). Залишений для тестів і як приклад
+/// поліморфізму: у main.dart замінений на мережеву реалізацію.
 class MockMachineRepository implements IMachineRepository {
   const MockMachineRepository();
 
@@ -33,5 +34,5 @@ class MockMachineRepository implements IMachineRepository {
   ];
 
   @override
-  Future<List<Machine>> getAll() async => _machines;
+  Future<MachinesResult> getAll() async => const MachinesResult(_machines);
 }

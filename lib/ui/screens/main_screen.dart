@@ -65,7 +65,7 @@ class _MainScreenState extends State<MainScreen> {
     );
     if (result == null || !mounted) return;
 
-    final repo = _controller.bookingRepository;
+    final repo = _controller.bookingRepo;
     await _mutate(
       () => booking == null ? repo.add(result) : repo.update(result),
       booking == null ? 'Бронювання створено' : 'Бронювання оновлено',
@@ -83,7 +83,7 @@ class _MainScreenState extends State<MainScreen> {
     if (!confirmed || !mounted) return;
 
     await _mutate(
-      () => _controller.bookingRepository.delete(booking.id),
+      () => _controller.bookingRepo.delete(booking.id),
       'Бронювання скасовано',
     );
   }
@@ -118,11 +118,7 @@ class _MainScreenState extends State<MainScreen> {
                     if (!_controller.isOnline) const OfflineBanner(),
                     Expanded(
                       child: MainContent(
-                        user: user,
-                        machines: _controller.machines,
-                        bookings: _controller.bookings,
-                        realtime: _controller.realtime,
-                        lastUpdate: _controller.lastUpdate,
+                        controller: _controller,
                         onMachineTap: (machine) => _openForm(machine: machine),
                         onEditBooking: (booking) => _openForm(booking: booking),
                         onDeleteBooking: _delete,

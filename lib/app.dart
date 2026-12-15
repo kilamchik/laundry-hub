@@ -50,11 +50,11 @@ class LaundryHubApp extends StatelessWidget {
         ),
         AppRoutes.home: (_) => MainScreen(
           createController: () => HomeController(
-            auth: authRepository,
-            bookings: bookingRepository,
-            machines: machineRepository,
-            connectivity: connectivity,
-            machineStatus: machineStatus,
+            authRepo: authRepository,
+            bookingRepo: bookingRepository,
+            machineRepo: machineRepository,
+            network: connectivity,
+            sensors: machineStatus,
           ),
         ),
         AppRoutes.profile: (_) => ProfileScreen(authRepository: authRepository),
