@@ -1,11 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Аватар з ініціалами, ім'я та email користувача.
+///
+/// [onAvatarLongPress] — прихований тригер (Easter egg).
 class ProfileHeader extends StatelessWidget {
-  const ProfileHeader({required this.name, required this.email, super.key});
+  const ProfileHeader({
+    required this.name,
+    required this.email,
+    super.key,
+    this.onAvatarLongPress,
+    this.highlighted = false,
+  });
 
   final String name;
   final String email;
+  final VoidCallback? onAvatarLongPress;
+
+  /// Підсвічує аватар (коли увімкнено ліхтарик).
+  final bool highlighted;
 
   String get _initials => name
       .split(' ')
@@ -20,9 +32,14 @@ class ProfileHeader extends StatelessWidget {
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 44,
-          child: Text(_initials, style: theme.textTheme.headlineSmall),
+        GestureDetector(
+          key: const Key('profile_avatar'),
+          onLongPress: onAvatarLongPress,
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: highlighted ? Colors.amber : null,
+            child: Text(_initials, style: theme.textTheme.headlineSmall),
+          ),
         ),
         const SizedBox(height: 16),
         Text(

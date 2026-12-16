@@ -10,6 +10,7 @@ import 'package:laundry_hub/domain/repositories/auth_repository.dart';
 import 'package:laundry_hub/domain/repositories/booking_repository.dart';
 import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 import 'package:laundry_hub/domain/services/connectivity_service.dart';
+import 'package:laundry_hub/domain/services/flashlight_service.dart';
 import 'package:laundry_hub/domain/services/machine_status_service.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,7 @@ Future<void> pumpApp(
   IMachineRepository? machines,
   FakeConnectivityService? connectivity,
   FakeMachineStatusService? machineStatus,
+  FakeFlashlightService? flashlight,
 }) async {
   // DI: у тестах у контейнер реєструються фейкові реалізації.
   getIt
@@ -43,6 +45,9 @@ Future<void> pumpApp(
     )
     ..registerSingleton<IMachineStatusService>(
       machineStatus ?? FakeMachineStatusService(),
+    )
+    ..registerSingleton<IFlashlightService>(
+      flashlight ?? FakeFlashlightService(),
     );
   await tester.pumpWidget(const LaundryHubApp());
   await tester.pumpAndSettle();
@@ -232,6 +237,34 @@ void main() {
 
     expect(find.text('Сервер недоступний'), findsOneWidget);
     expect(find.text('Пралка №1'), findsOneWidget);
+  });
+
+  testWidgets('easter egg: long press on avatar toggles flashlight', (
+    tester,
+  ) async {
+    await pumpApp(tester, auth: await loggedInAuth());
+    await tapAndSettle(tester, find.byTooltip('Профіль'));
+
+    await tester.longPress(find.byKey(const Key('profile_avatar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ліхтарик увімкнено 🔦'), findsOneWidget);
+  });
+
+  testWidgets('unsupported platform shows dialog instead of crash', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      auth: await loggedInAuth(),
+      flashlight: FakeFlashlightService(available: false),
+    );
+    await tapAndSettle(tester, find.byTooltip('Профіль'));
+
+    await tester.longPress(find.byKey(const Key('profile_avatar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ліхтарик недоступний'), findsOneWidget);
+    expect(find.text('Ліхтарик підтримується лише на Android'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   const sizes = {'phone': Size(375, 667), 'tablet': Size(1024, 1366)};

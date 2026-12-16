@@ -8,11 +8,13 @@ import 'package:laundry_hub/data/repositories/prefs_booking_repository.dart';
 import 'package:laundry_hub/data/repositories/remote_machine_repository.dart';
 import 'package:laundry_hub/data/services/connectivity_plus_service.dart';
 import 'package:laundry_hub/data/services/mqtt_machine_status_service.dart';
+import 'package:laundry_hub/data/services/plugin_flashlight_service.dart';
 import 'package:laundry_hub/data/storage/secure_session_storage.dart';
 import 'package:laundry_hub/domain/repositories/auth_repository.dart';
 import 'package:laundry_hub/domain/repositories/booking_repository.dart';
 import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 import 'package:laundry_hub/domain/services/connectivity_service.dart';
+import 'package:laundry_hub/domain/services/flashlight_service.dart';
 import 'package:laundry_hub/domain/services/machine_status_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -44,7 +46,6 @@ void configureDependencies() {
       ),
     )
     ..registerLazySingleton<IConnectivityService>(ConnectivityPlusService.new)
-    ..registerLazySingleton<IMachineStatusService>(
-      MqttMachineStatusService.new,
-    );
+    ..registerLazySingleton<IMachineStatusService>(MqttMachineStatusService.new)
+    ..registerLazySingleton<IFlashlightService>(PluginFlashlightService.new);
 }
