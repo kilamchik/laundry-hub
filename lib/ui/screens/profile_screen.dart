@@ -5,6 +5,7 @@ import 'package:laundry_hub/ui/widgets/centered_body.dart';
 import 'package:laundry_hub/ui/widgets/feedback.dart';
 import 'package:laundry_hub/ui/widgets/info_tile.dart';
 import 'package:laundry_hub/ui/widgets/profile_header.dart';
+import 'package:laundry_hub/ui/widgets/state_views.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -17,22 +18,10 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  User? _user;
+  /// Профіль читається з локального кешу (працює і без інтернету).
+  /// Future створюється один раз — не в build().
+  late final Future<User?> _userFuture = widget.authRepository.currentUser();
   bool _isLoggingOut = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final user = await widget.authRepository.currentUser();
-    if (!mounted) return;
-    setState(() {
-      _user = user;
-    });
-  }
 
   Future<void> _logout() async {
     final confirmed = await showConfirmDialog(
@@ -57,46 +46,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = _user;
-
     return Scaffold(
       appBar: AppBar(title: const Text('Профіль')),
-      body: user == null
-          ? const Center(child: CircularProgressIndicator())
-          : CenteredBody(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ProfileHeader(name: user.name, email: user.email),
-                  const SizedBox(height: 24),
-                  Card(
-                    child: Column(
-                      children: [
-                        InfoTile(
-                          icon: Icons.email_outlined,
-                          label: 'Email',
-                          value: user.email,
-                        ),
-                        InfoTile(
-                          icon: Icons.apartment_outlined,
-                          label: 'Гуртожиток і кімната',
-                          value: user.room,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                    ),
-                    onPressed: _isLoggingOut ? null : _logout,
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Вийти'),
-                  ),
-                ],
+      body: FutureBuilder<User?>(
+        future: _userFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final user = snapshot.data;
+          if (snapshot.hasError || user == null) {
+            return ErrorView(
+              message: 'Не вдалося завантажити профіль',
+              onRetry: () => Navigator.pushNamedAndRemoveUntil<void>(
+                context,
+                AppRoutes.login,
+                (_) => false,
               ),
+            );
+          }
+          return _buildProfile(user);
+        },
+      ),
+    );
+  }
+
+  Widget _buildProfile(User user) {
+    return CenteredBody(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ProfileHeader(name: user.name, email: user.email),
+          const SizedBox(height: 24),
+          Card(
+            child: Column(
+              children: [
+                InfoTile(
+                  icon: Icons.email_outlined,
+                  label: 'Email',
+                  value: user.email,
+                ),
+                InfoTile(
+                  icon: Icons.apartment_outlined,
+                  label: 'Гуртожиток і кімната',
+                  value: user.room,
+                ),
+              ],
             ),
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
+            ),
+            onPressed: _isLoggingOut ? null : _logout,
+            icon: const Icon(Icons.logout),
+            label: const Text('Вийти'),
+          ),
+        ],
+      ),
     );
   }
 }

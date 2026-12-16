@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:laundry_hub/data/cache/machine_cache.dart';
 import 'package:laundry_hub/domain/models/booking.dart';
 import 'package:laundry_hub/domain/models/machine_status_update.dart';
+import 'package:laundry_hub/domain/models/machines_result.dart';
 import 'package:laundry_hub/domain/models/user.dart';
 import 'package:laundry_hub/domain/repositories/auth_repository.dart';
 import 'package:laundry_hub/domain/repositories/booking_repository.dart';
+import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 import 'package:laundry_hub/domain/services/connectivity_service.dart';
 import 'package:laundry_hub/domain/services/machine_status_service.dart';
 
@@ -131,4 +134,34 @@ class FakeMachineStatusService implements IMachineStatusService {
 
   @override
   void disconnect() => _status.add(RealtimeStatus.disconnected);
+}
+
+/// Репозиторій машин, що віддає задані дані або кидає помилку.
+class FakeMachineRepository implements IMachineRepository {
+  FakeMachineRepository({this.result, this.error});
+
+  MachinesResult? result;
+  DataException? error;
+  int calls = 0;
+
+  @override
+  Future<MachinesResult> getAll() async {
+    calls++;
+    final failure = error;
+    if (failure != null) throw failure;
+    return result ?? const MachinesResult([]);
+  }
+}
+
+/// Кеш у памʼяті для тестів Offline-First логіки.
+class InMemoryMachineCache implements IMachineCache {
+  MachinesResult? saved;
+
+  @override
+  Future<void> save(MachinesResult result) async {
+    saved = MachinesResult(result.machines, cachedAt: DateTime(2026, 12, 9));
+  }
+
+  @override
+  Future<MachinesResult?> load() async => saved;
 }

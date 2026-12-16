@@ -4,6 +4,8 @@ import 'package:laundry_hub/data/repositories/mock_machine_repository.dart';
 import 'package:laundry_hub/domain/models/booking.dart';
 import 'package:laundry_hub/domain/models/machine.dart';
 import 'package:laundry_hub/domain/models/machine_status_update.dart';
+import 'package:laundry_hub/domain/models/machines_result.dart';
+import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
@@ -18,6 +20,7 @@ Future<void> pumpApp(
   WidgetTester tester, {
   InMemoryAuthRepository? auth,
   InMemoryBookingRepository? bookings,
+  IMachineRepository? machines,
   FakeConnectivityService? connectivity,
   FakeMachineStatusService? machineStatus,
 }) async {
@@ -25,7 +28,7 @@ Future<void> pumpApp(
     LaundryHubApp(
       authRepository: auth ?? InMemoryAuthRepository(),
       bookingRepository: bookings ?? InMemoryBookingRepository(),
-      machineRepository: const MockMachineRepository(),
+      machineRepository: machines ?? const MockMachineRepository(),
       connectivity: connectivity ?? FakeConnectivityService(),
       machineStatus: machineStatus ?? FakeMachineStatusService(),
     ),
@@ -186,6 +189,35 @@ void main() {
     await tapAndSettle(tester, find.byKey(const Key('delete_b1')));
     await tapAndSettle(tester, find.text('Так, скасувати'));
     expect(find.byKey(const Key('delete_b1')), findsNothing);
+  });
+
+  testWidgets('server error shows message and retry works', (tester) async {
+    final machines = FakeMachineRepository(
+      error: const DataException('Немає зʼєднання з сервером'),
+    );
+    await pumpApp(tester, auth: await loggedInAuth(), machines: machines);
+    expect(find.text('Немає зʼєднання з сервером'), findsOneWidget);
+
+    machines
+      ..error = null
+      ..result = await const MockMachineRepository().getAll();
+    await tapAndSettle(tester, find.text('Спробувати ще'));
+    expect(find.text('Пралка №1'), findsOneWidget);
+    expect(machines.calls, 2);
+  });
+
+  testWidgets('offline shows cached data instead of error', (tester) async {
+    final online = await const MockMachineRepository().getAll();
+    final machines = FakeMachineRepository(
+      result: MachinesResult(
+        online.machines,
+        cachedAt: DateTime(2026, 12, 9, 10, 30),
+      ),
+    );
+    await pumpApp(tester, auth: await loggedInAuth(), machines: machines);
+
+    expect(find.text('Сервер недоступний'), findsOneWidget);
+    expect(find.text('Пралка №1'), findsOneWidget);
   });
 
   const sizes = {'phone': Size(375, 667), 'tablet': Size(1024, 1366)};
