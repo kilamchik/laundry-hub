@@ -89,7 +89,7 @@ Future<void> register(WidgetTester tester) async {
 }
 
 void main() {
-    tearDown(getIt.reset);
+  tearDown(getIt.reset);
 
   testWidgets('without session app opens login', (tester) async {
     await pumpApp(tester);

@@ -37,7 +37,7 @@ class BookingsCubit extends Cubit<BookingsState> {
 
   Future<void> _mutate(Future<void> Function() action, String success) async {
     _emit(state.copyWith(isSaving: true));
-        var feedback = BookingFeedback(success);
+    var feedback = BookingFeedback(success);
     try {
       await action();
     } on BookingConflictException catch (error) {
