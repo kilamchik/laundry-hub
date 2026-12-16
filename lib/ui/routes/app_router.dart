@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:laundry_hub/di/injection.dart';
 import 'package:laundry_hub/logic/auth/auth_cubit.dart';
 import 'package:laundry_hub/logic/bookings/bookings_cubit.dart';
+import 'package:laundry_hub/logic/flashlight/flashlight_cubit.dart';
 import 'package:laundry_hub/logic/machines/machines_cubit.dart';
 import 'package:laundry_hub/ui/routes/app_routes.dart';
 import 'package:laundry_hub/ui/screens/login_screen.dart';
@@ -18,7 +19,10 @@ abstract final class AppRouter {
     AppRoutes.login: (_) => const LoginScreen(),
     AppRoutes.register: (_) => const RegistrationScreen(),
     AppRoutes.home: _home,
-    AppRoutes.profile: (_) => const ProfileScreen(),
+    AppRoutes.profile: (_) => BlocProvider(
+      create: (_) => FlashlightCubit(getIt()),
+      child: const ProfileScreen(),
+    ),
   };
 
   /// Cubit-и головного екрана живуть, поки відкритий екран:

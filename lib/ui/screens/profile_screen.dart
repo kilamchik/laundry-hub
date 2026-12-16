@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:laundry_hub/domain/models/user.dart';
 import 'package:laundry_hub/logic/auth/auth_cubit.dart';
 import 'package:laundry_hub/logic/auth/auth_state.dart';
+import 'package:laundry_hub/logic/flashlight/flashlight_cubit.dart';
 import 'package:laundry_hub/ui/routes/app_routes.dart';
 import 'package:laundry_hub/ui/widgets/centered_body.dart';
 import 'package:laundry_hub/ui/widgets/feedback.dart';
@@ -24,8 +25,34 @@ class ProfileScreen extends StatelessWidget {
     if (confirmed) await auth.logout();
   }
 
+  /// Реакція на Easter egg: SnackBar при успіху, діалог — якщо
+  /// ліхтарик недоступний (iOS, емулятор, пристрій без спалаху).
+  void _onFlashlight(BuildContext context, FlashlightState state) {
+    final error = state.error;
+    if (error != null) {
+      showInfoDialog(
+        context,
+        icon: Icons.flashlight_off,
+        title: 'Ліхтарик недоступний',
+        message: error,
+      );
+      return;
+    }
+    showAppSnackBar(
+      context,
+      state.isOn ? 'Ліхтарик увімкнено 🔦' : 'Ліхтарик вимкнено',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return BlocListener<FlashlightCubit, FlashlightState>(
+      listener: _onFlashlight,
+      child: _buildAuth(context),
+    );
+  }
+
+  Widget _buildAuth(BuildContext context) {
     return BlocConsumer<AuthCubit, AuthState>(
       listenWhen: (_, state) => state is Unauthenticated,
       listener: (context, _) => Navigator.pushNamedAndRemoveUntil<void>(
@@ -50,7 +77,14 @@ class ProfileScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ProfileHeader(name: user.name, email: user.email),
+          ProfileHeader(
+            name: user.name,
+            email: user.email,
+            highlighted: context.select(
+              (FlashlightCubit cubit) => cubit.state.isOn,
+            ),
+            onAvatarLongPress: context.read<FlashlightCubit>().toggle,
+          ),
           const SizedBox(height: 24),
           Card(
             child: Column(

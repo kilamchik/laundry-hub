@@ -60,3 +60,26 @@ Future<bool> showConfirmDialog(
   );
   return result ?? false;
 }
+
+/// Інформаційний діалог з однією кнопкою.
+Future<void> showInfoDialog(
+  BuildContext context, {
+  required IconData icon,
+  required String title,
+  required String message,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      icon: Icon(icon),
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Зрозуміло'),
+        ),
+      ],
+    ),
+  );
+}

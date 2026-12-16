@@ -9,6 +9,7 @@ import 'package:laundry_hub/domain/repositories/auth_repository.dart';
 import 'package:laundry_hub/domain/repositories/booking_repository.dart';
 import 'package:laundry_hub/domain/repositories/machine_repository.dart';
 import 'package:laundry_hub/domain/services/connectivity_service.dart';
+import 'package:laundry_hub/domain/services/flashlight_service.dart';
 import 'package:laundry_hub/domain/services/machine_status_service.dart';
 
 /// In-memory реалізації репозиторіїв для тестів.
@@ -164,4 +165,22 @@ class InMemoryMachineCache implements IMachineCache {
 
   @override
   Future<MachinesResult?> load() async => saved;
+}
+
+/// Ліхтарик для тестів: [available] = false імітує iOS / емулятор.
+class FakeFlashlightService implements IFlashlightService {
+  FakeFlashlightService({this.available = true});
+
+  final bool available;
+  bool isOn = false;
+
+  @override
+  Future<bool> toggle() async {
+    if (!available) {
+      throw const FlashlightUnavailableException(
+        'Ліхтарик підтримується лише на Android',
+      );
+    }
+    return isOn = !isOn;
+  }
 }
