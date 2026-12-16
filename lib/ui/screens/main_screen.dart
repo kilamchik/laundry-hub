@@ -1,7 +1,11 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:laundry_hub/domain/models/booking.dart';
 import 'package:laundry_hub/domain/models/machine.dart';
-import 'package:laundry_hub/ui/controllers/home_controller.dart';
-import 'package:laundry_hub/ui/routes/app_routes.dart';
+import 'package:laundry_hub/domain/models/user.dart';
+import 'package:laundry_hub/logic/bookings/bookings_cubit.dart';
+import 'package:laundry_hub/logic/bookings/bookings_state.dart';
+import 'package:laundry_hub/logic/machines/machines_cubit.dart';
+import 'package:laundry_hub/logic/network/network_cubit.dart';
 import 'package:laundry_hub/ui/screens/booking_form_screen.dart';
 import 'package:laundry_hub/ui/utils/date_format.dart';
 import 'package:laundry_hub/ui/widgets/feedback.dart';
@@ -10,41 +14,15 @@ import 'package:laundry_hub/ui/widgets/main_content.dart';
 import 'package:laundry_hub/ui/widgets/offline_banner.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Головний екран: стан машин наживо (MQTT), мережа, CRUD бронювань.
-class MainScreen extends StatefulWidget {
-  const MainScreen({required this.createController, super.key});
+/// Головний екран. Лише відображає стан Cubit-ів і передає їм дії:
+/// жодних прямих викликів репозиторіїв.
+class MainScreen extends StatelessWidget {
+  const MainScreen({required this.user, super.key});
 
-  /// Фабрика контролера: екран створює його сам і сам знищує.
-  final HomeController Function() createController;
+  final User user;
 
-  @override
-  State<MainScreen> createState() => _MainScreenState();
-}
-
-class _MainScreenState extends State<MainScreen> {
-  late final HomeController _controller = widget.createController();
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    final hasSession = await _controller.init();
-    if (hasSession || !mounted) return;
-    Navigator.pushReplacementNamed<void, void>(context, AppRoutes.login);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  /// Без мережі дії блокуються (режим обмеженої функціональності).
-  bool _ensureOnline() {
-    if (_controller.isOnline) return true;
+  bool _ensureOnline(BuildContext context) {
+    if (context.read<NetworkCubit>().state) return true;
     showAppSnackBar(
       context,
       'Немає інтернету: дія недоступна в офлайн-режимі',
@@ -53,81 +31,69 @@ class _MainScreenState extends State<MainScreen> {
     return false;
   }
 
-  Future<void> _openForm({Booking? booking, Machine? machine}) async {
-    final user = _controller.user;
-    if (user == null || !_ensureOnline()) return;
+  /// Create (booking == null) або Update.
+  Future<void> _openForm(
+    BuildContext context, {
+    Booking? booking,
+    Machine? machine,
+  }) async {
+    if (!_ensureOnline(context)) return;
+    final bookings = context.read<BookingsCubit>();
     final result = await BookingFormScreen.open(
       context,
       userEmail: user.email,
-      machines: _controller.machines,
+      machines: context.read<MachinesCubit>().state.machines,
       initial: booking,
       preselectedMachineId: machine?.id,
     );
-    if (result == null || !mounted) return;
-
-    final repo = _controller.bookingRepo;
-    await _mutate(
-      () => booking == null ? repo.add(result) : repo.update(result),
-      booking == null ? 'Бронювання створено' : 'Бронювання оновлено',
-    );
+    if (result != null) await bookings.save(result, isNew: booking == null);
   }
 
-  Future<void> _delete(Booking booking) async {
-    if (!_ensureOnline()) return;
+  /// Delete з підтвердженням.
+  Future<void> _delete(BuildContext context, Booking booking) async {
+    if (!_ensureOnline(context)) return;
+    final bookings = context.read<BookingsCubit>();
     final confirmed = await showConfirmDialog(
       context,
       title: 'Скасувати бронювання?',
       message: '${booking.machineName}, ${formatDateTime(booking.start)}',
       confirmLabel: 'Так, скасувати',
     );
-    if (!confirmed || !mounted) return;
-
-    await _mutate(
-      () => _controller.bookingRepo.delete(booking.id),
-      'Бронювання скасовано',
-    );
-  }
-
-  Future<void> _mutate(Future<void> Function() action, String success) async {
-    final error = await _controller.mutate(action);
-    if (!mounted) return;
-    showAppSnackBar(context, error ?? success, isError: error != null);
+    if (confirmed) await bookings.delete(booking);
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final user = _controller.user;
-        final busy = _controller.isLoading && user != null;
+    final isSaving = context.select((BookingsCubit c) => c.state.isSaving);
 
-        return Scaffold(
-          appBar: MainAppBar(isLoading: busy),
-          floatingActionButton: user == null
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: busy ? null : _openForm,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Забронювати'),
-                ),
-          body: user == null
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    if (!_controller.isOnline) const OfflineBanner(),
-                    Expanded(
-                      child: MainContent(
-                        controller: _controller,
-                        onMachineTap: (machine) => _openForm(machine: machine),
-                        onEditBooking: (booking) => _openForm(booking: booking),
-                        onDeleteBooking: _delete,
-                      ),
-                    ),
-                  ],
-                ),
-        );
+    return BlocListener<BookingsCubit, BookingsState>(
+      listenWhen: (_, state) => state.feedback != null,
+      listener: (context, state) {
+        final feedback = state.feedback;
+        if (feedback == null) return;
+        showAppSnackBar(context, feedback.message, isError: feedback.isError);
       },
+      child: Scaffold(
+        appBar: MainAppBar(isLoading: isSaving),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: isSaving ? null : () => _openForm(context),
+          icon: const Icon(Icons.add),
+          label: const Text('Забронювати'),
+        ),
+        body: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(
+              child: MainContent(
+                user: user,
+                onMachineTap: (m) => _openForm(context, machine: m),
+                onEditBooking: (b) => _openForm(context, booking: b),
+                onDeleteBooking: (b) => _delete(context, b),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

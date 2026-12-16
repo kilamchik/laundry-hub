@@ -1,7 +1,8 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:laundry_hub/domain/models/machine.dart';
-import 'package:laundry_hub/domain/models/machines_result.dart';
-import 'package:laundry_hub/domain/repositories/machine_repository.dart';
-import 'package:laundry_hub/domain/services/machine_status_service.dart';
+import 'package:laundry_hub/logic/load_status.dart';
+import 'package:laundry_hub/logic/machines/machines_cubit.dart';
+import 'package:laundry_hub/logic/machines/machines_state.dart';
 import 'package:laundry_hub/ui/theme/app_theme.dart';
 import 'package:laundry_hub/ui/widgets/machine_card.dart';
 import 'package:laundry_hub/ui/widgets/realtime_status_chip.dart';
@@ -11,58 +12,38 @@ import 'package:laundry_hub/ui/widgets/stat_card.dart';
 import 'package:laundry_hub/ui/widgets/state_views.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Статистика і сітка машин. Стани запиту обробляє [FutureBuilder]:
-/// Loading → індикатор, Error → повідомлення з повтором, Success → дані.
+/// Статистика і сітка машин. Перемальовується лише у відповідь
+/// на новий [MachinesState] (BlocBuilder замість FutureBuilder).
 class MachinesSection extends StatelessWidget {
   const MachinesSection({
-    required this.future,
-    required this.withLive,
-    required this.realtime,
-    required this.lastUpdate,
     required this.bookingsCount,
     required this.onMachineTap,
-    required this.onRetry,
     super.key,
   });
 
-  final Future<MachinesResult> future;
-
-  /// Накладає оновлення з MQTT на дані з сервера.
-  final List<Machine> Function(List<Machine>) withLive;
-  final RealtimeStatus realtime;
-  final DateTime? lastUpdate;
   final int bookingsCount;
   final ValueChanged<Machine> onMachineTap;
-  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<MachinesResult>(
-      future: future,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+    return BlocBuilder<MachinesCubit, MachinesState>(
+      builder: (context, state) {
+        if (state.status == LoadStatus.loading && state.machines.isEmpty) {
           return const LoadingView(label: 'Завантажуємо машини…');
         }
-        final error = snapshot.error;
-        if (error != null || !snapshot.hasData) {
+        if (state.status == LoadStatus.failure) {
           return ErrorView(
-            message: error is DataException
-                ? error.message
-                : 'Не вдалося завантажити дані',
-            onRetry: onRetry,
+            message: state.error ?? 'Не вдалося завантажити дані',
+            onRetry: context.read<MachinesCubit>().refresh,
           );
         }
-        return _buildData(context, snapshot.requireData);
+        return _buildData(context, state);
       },
     );
   }
 
-  Widget _buildData(BuildContext context, MachinesResult result) {
-    final machines = withLive(result.machines);
-    final freeCount = machines
-        .where((machine) => machine.status == MachineStatus.free)
-        .length;
-    final cachedAt = result.cachedAt;
+  Widget _buildData(BuildContext context, MachinesState state) {
+    final cachedAt = state.cachedAt;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +53,7 @@ class MachinesSection extends StatelessWidget {
           minItemWidth: 150,
           children: [
             StatCard(
-              value: '$freeCount',
+              value: '${state.freeCount}',
               label: 'Вільні машини',
               icon: Icons.check_circle_outline,
               color: AppTheme.free,
@@ -86,11 +67,14 @@ class MachinesSection extends StatelessWidget {
           ],
         ),
         const SectionTitle('Пральні машини'),
-        RealtimeStatusChip(status: realtime, lastUpdate: lastUpdate),
+        RealtimeStatusChip(
+          status: state.realtime,
+          lastUpdate: state.lastUpdate,
+        ),
         const SizedBox(height: 12),
         ResponsiveGrid(
           children: [
-            for (final machine in machines)
+            for (final machine in state.machines)
               MachineCard(
                 machine: machine,
                 onTap: machine.status == MachineStatus.outOfOrder

@@ -1,77 +1,51 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:laundry_hub/domain/models/user.dart';
-import 'package:laundry_hub/domain/repositories/auth_repository.dart';
+import 'package:laundry_hub/logic/auth/auth_cubit.dart';
+import 'package:laundry_hub/logic/auth/auth_state.dart';
 import 'package:laundry_hub/ui/routes/app_routes.dart';
 import 'package:laundry_hub/ui/widgets/centered_body.dart';
 import 'package:laundry_hub/ui/widgets/feedback.dart';
 import 'package:laundry_hub/ui/widgets/info_tile.dart';
 import 'package:laundry_hub/ui/widgets/profile_header.dart';
-import 'package:laundry_hub/ui/widgets/state_views.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({required this.authRepository, super.key});
+/// Профіль: дані беруться зі стану [AuthCubit], вихід — через Cubit.
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
 
-  final IAuthRepository authRepository;
-
-  @override
-  State<ProfileScreen> createState() => _ProfileScreenState();
-}
-
-class _ProfileScreenState extends State<ProfileScreen> {
-  /// Профіль читається з локального кешу (працює і без інтернету).
-  /// Future створюється один раз — не в build().
-  late final Future<User?> _userFuture = widget.authRepository.currentUser();
-  bool _isLoggingOut = false;
-
-  Future<void> _logout() async {
+  Future<void> _logout(BuildContext context) async {
+    final auth = context.read<AuthCubit>();
     final confirmed = await showConfirmDialog(
       context,
       title: 'Вийти з акаунта?',
       message: 'Ви зможете увійти знову зі своїм email і паролем.',
       confirmLabel: 'Вийти',
     );
-    if (!confirmed || !mounted) return;
-
-    setState(() {
-      _isLoggingOut = true;
-    });
-    await widget.authRepository.logout();
-    if (!mounted) return;
-    Navigator.pushNamedAndRemoveUntil<void>(
-      context,
-      AppRoutes.login,
-      (_) => false,
-    );
+    if (confirmed) await auth.logout();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Профіль')),
-      body: FutureBuilder<User?>(
-        future: _userFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final user = snapshot.data;
-          if (snapshot.hasError || user == null) {
-            return ErrorView(
-              message: 'Не вдалося завантажити профіль',
-              onRetry: () => Navigator.pushNamedAndRemoveUntil<void>(
-                context,
-                AppRoutes.login,
-                (_) => false,
-              ),
-            );
-          }
-          return _buildProfile(user);
-        },
+    return BlocConsumer<AuthCubit, AuthState>(
+      listenWhen: (_, state) => state is Unauthenticated,
+      listener: (context, _) => Navigator.pushNamedAndRemoveUntil<void>(
+        context,
+        AppRoutes.login,
+        (_) => false,
       ),
+      builder: (context, state) {
+        final user = state.user;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Профіль')),
+          body: user == null
+              ? const Center(child: CircularProgressIndicator())
+              : _buildProfile(context, user),
+        );
+      },
     );
   }
 
-  Widget _buildProfile(User user) {
+  Widget _buildProfile(BuildContext context, User user) {
     return CenteredBody(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,7 +73,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
             ),
-            onPressed: _isLoggingOut ? null : _logout,
+            onPressed: () => _logout(context),
             icon: const Icon(Icons.logout),
             label: const Text('Вийти'),
           ),

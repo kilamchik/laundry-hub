@@ -9,18 +9,24 @@ class MachineDropdown extends StatelessWidget {
     required this.value,
     required this.onChanged,
     super.key,
+    this.errorText,
   });
 
   final List<Machine> machines;
   final String? value;
   final ValueChanged<String?> onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
     return DropdownButtonFormField<String>(
       initialValue: value,
       isExpanded: true,
-      decoration: AppTheme.input('Пральна машина', Icons.local_laundry_service),
+      decoration: AppTheme.input(
+        'Пральна машина',
+        Icons.local_laundry_service,
+        errorText: errorText,
+      ),
       items: [
         for (final machine in machines)
           DropdownMenuItem<String>(
@@ -32,7 +38,6 @@ class MachineDropdown extends StatelessWidget {
           ),
       ],
       onChanged: onChanged,
-      validator: (value) => value == null ? 'Оберіть машину' : null,
     );
   }
 }
