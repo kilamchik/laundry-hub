@@ -2,7 +2,7 @@ import 'package:laundry_hub/ui/routes/app_routes.dart';
 import 'package:laundry_hub/ui/widgets/feedback.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// AppBar головного екрана: індикатор завантаження і кнопка профілю.
+/// AppBar головного екрана: індикатор операції і кнопка профілю.
 class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
   const MainAppBar({required this.isLoading, super.key});
 

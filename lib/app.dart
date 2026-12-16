@@ -1,64 +1,33 @@
-import 'package:laundry_hub/domain/repositories/auth_repository.dart';
-import 'package:laundry_hub/domain/repositories/booking_repository.dart';
-import 'package:laundry_hub/domain/repositories/machine_repository.dart';
-import 'package:laundry_hub/domain/services/connectivity_service.dart';
-import 'package:laundry_hub/domain/services/machine_status_service.dart';
-import 'package:laundry_hub/ui/controllers/home_controller.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:laundry_hub/di/injection.dart';
+import 'package:laundry_hub/logic/auth/auth_cubit.dart';
+import 'package:laundry_hub/logic/network/network_cubit.dart';
+import 'package:laundry_hub/ui/routes/app_router.dart';
 import 'package:laundry_hub/ui/routes/app_routes.dart';
-import 'package:laundry_hub/ui/screens/login_screen.dart';
-import 'package:laundry_hub/ui/screens/main_screen.dart';
-import 'package:laundry_hub/ui/screens/profile_screen.dart';
-import 'package:laundry_hub/ui/screens/registration_screen.dart';
-import 'package:laundry_hub/ui/screens/splash_screen.dart';
 import 'package:laundry_hub/ui/theme/app_theme.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Корінь застосунку. Отримує залежності ззовні (через конструктор),
-/// тому екрани залежать лише від абстракцій.
+/// Корінь застосунку. Глобальні Cubit-и (сесія, мережа) доступні
+/// на всіх екранах; залежності для них бере DI-контейнер [getIt].
 class LaundryHubApp extends StatelessWidget {
-  const LaundryHubApp({
-    required this.authRepository,
-    required this.bookingRepository,
-    required this.machineRepository,
-    required this.connectivity,
-    required this.machineStatus,
-    super.key,
-  });
-
-  final IAuthRepository authRepository;
-  final IBookingRepository bookingRepository;
-  final IMachineRepository machineRepository;
-  final IConnectivityService connectivity;
-  final IMachineStatusService machineStatus;
+  const LaundryHubApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'LaundryHub',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      initialRoute: AppRoutes.splash,
-      routes: {
-        AppRoutes.splash: (_) => SplashScreen(authRepository: authRepository),
-        AppRoutes.login: (_) => LoginScreen(
-          authRepository: authRepository,
-          connectivity: connectivity,
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (_) => AuthCubit(getIt(), getIt())..checkSession(),
         ),
-        AppRoutes.register: (_) => RegistrationScreen(
-          authRepository: authRepository,
-          connectivity: connectivity,
-        ),
-        AppRoutes.home: (_) => MainScreen(
-          createController: () => HomeController(
-            authRepo: authRepository,
-            bookingRepo: bookingRepository,
-            machineRepo: machineRepository,
-            network: connectivity,
-            sensors: machineStatus,
-          ),
-        ),
-        AppRoutes.profile: (_) => ProfileScreen(authRepository: authRepository),
-      },
+        BlocProvider(create: (_) => NetworkCubit(getIt())),
+      ],
+      child: MaterialApp(
+        title: 'LaundryHub',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        initialRoute: AppRoutes.splash,
+        routes: AppRouter.routes,
+      ),
     );
   }
 }

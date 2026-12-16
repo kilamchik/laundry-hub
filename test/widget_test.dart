@@ -1,11 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:laundry_hub/app.dart';
 import 'package:laundry_hub/data/repositories/mock_machine_repository.dart';
+import 'package:laundry_hub/di/injection.dart';
 import 'package:laundry_hub/domain/models/booking.dart';
 import 'package:laundry_hub/domain/models/machine.dart';
 import 'package:laundry_hub/domain/models/machine_status_update.dart';
 import 'package:laundry_hub/domain/models/machines_result.dart';
+import 'package:laundry_hub/domain/repositories/auth_repository.dart';
+import 'package:laundry_hub/domain/repositories/booking_repository.dart';
 import 'package:laundry_hub/domain/repositories/machine_repository.dart';
+import 'package:laundry_hub/domain/services/connectivity_service.dart';
+import 'package:laundry_hub/domain/services/machine_status_service.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
@@ -24,15 +29,22 @@ Future<void> pumpApp(
   FakeConnectivityService? connectivity,
   FakeMachineStatusService? machineStatus,
 }) async {
-  await tester.pumpWidget(
-    LaundryHubApp(
-      authRepository: auth ?? InMemoryAuthRepository(),
-      bookingRepository: bookings ?? InMemoryBookingRepository(),
-      machineRepository: machines ?? const MockMachineRepository(),
-      connectivity: connectivity ?? FakeConnectivityService(),
-      machineStatus: machineStatus ?? FakeMachineStatusService(),
-    ),
-  );
+  // DI: у тестах у контейнер реєструються фейкові реалізації.
+  getIt
+    ..registerSingleton<IAuthRepository>(auth ?? InMemoryAuthRepository())
+    ..registerSingleton<IBookingRepository>(
+      bookings ?? InMemoryBookingRepository(),
+    )
+    ..registerSingleton<IMachineRepository>(
+      machines ?? const MockMachineRepository(),
+    )
+    ..registerSingleton<IConnectivityService>(
+      connectivity ?? FakeConnectivityService(),
+    )
+    ..registerSingleton<IMachineStatusService>(
+      machineStatus ?? FakeMachineStatusService(),
+    );
+  await tester.pumpWidget(const LaundryHubApp());
   await tester.pumpAndSettle();
 }
 
@@ -77,6 +89,8 @@ Future<void> register(WidgetTester tester) async {
 }
 
 void main() {
+  tearDown(getIt.reset);
+
   testWidgets('without session app opens login', (tester) async {
     await pumpApp(tester);
     expect(find.text('Вхід у LaundryHub'), findsOneWidget);
